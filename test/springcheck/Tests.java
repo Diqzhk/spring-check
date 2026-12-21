@@ -1,0 +1,81 @@
+package springcheck;
+
+import java.util.Arrays;
+import java.util.List;
+
+public class Tests {
+    private static int passed = 0;
+    private static int failed = 0;
+
+    public static void main(String[] args) {
+        hardcodedSecret();
+        fieldInjection();
+        systemOut();
+        output();
+        System.out.println(passed + " passed, " + failed + " failed");
+        if (failed > 0) {
+            System.exit(1);
+        }
+    }
+
+    private static void hardcodedSecret() {
+        Rule rule = new HardcodedSecretRule();
+        String file = "src/main/resources/application.properties";
+        finds("plain password", rule, file, "spring.datasource.password=abc123", 1);
+        finds("secret as default value", rule, file, "app.api-key=${API_KEY:abc123}", 1);
+        finds("quoted yaml secret", rule, "application.yml", "jwt:\n  secret: \"abc123\"", 2);
+        findsNothing("environment variable", rule, file, "spring.datasource.password=${DB_PASSWORD}");
+        findsNothing("empty default value", rule, file, "app.api-key=${API_KEY:}");
+        findsNothing("empty value", rule, file, "spring.datasource.password=");
+        findsNothing("commented line", rule, file, "#app.secret=abc123");
+        findsNothing("other setting", rule, file, "app.jwt.expiration-ms=86400000");
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+    }
+
+    private static void fieldInjection() {
+        Rule rule = new FieldInjectionRule();
+        String file = "src/main/java/UserController.java";
+        finds("field on next line", rule, file, "class A {\n    @Autowired\n    private UserService service;\n}", 2);
+        finds("field on same line", rule, file, "@Autowired private UserService service;", 1);
+        finds("field with qualifier", rule, file, "@Autowired\n@Qualifier(\"main\")\nprivate Map<String, User> users;", 1);
+        findsNothing("constructor", rule, file, "@Autowired\npublic UserController(UserService service) {");
+        findsNothing("setter", rule, file, "@Autowired\npublic void setService(UserService service) {");
+        findsNothing("no annotation", rule, file, "private final UserService service;");
+    }
+
+    private static void systemOut() {
+        Rule rule = new SystemOutRule();
+        String file = "src/main/java/UserService.java";
+        finds("println", rule, file, "int a = 1;\nSystem.out.println(a);", 2);
+        finds("err", rule, file, "System.err.println(\"bad\");", 1);
+        findsNothing("comment", rule, file, "// System.out.println(a);");
+        findsNothing("logger", rule, file, "log.info(\"saved\");");
+    }
+
+    private static void output() {
+        Problem problem = new Problem("a,b.java", 3, "system-out", "50% done");
+        same("text output", "a,b.java:3 [system-out] 50% done", Main.text(problem));
+        same("GitHub output", "::error file=a%2Cb.java,line=3,title=system-out::50%25 done", Main.annotation(problem));
+    }
+
+    private static void finds(String name, Rule rule, String file, String code, int line) {
+        same(name, List.of(line), linesFound(rule, file, code));
+    }
+
+    private static void findsNothing(String name, Rule rule, String file, String code) {
+        same(name, List.of(), linesFound(rule, file, code));
+    }
+
+    private static List<Integer> linesFound(Rule rule, String file, String code) {
+        return rule.run(file, Arrays.asList(code.split("\n"))).stream().map(Problem::line).toList();
+    }
+
+    private static void same(String name, Object expected, Object actual) {
+        if (expected.equals(actual)) {
+            passed++;
+        } else {
+            failed++;
+            System.out.println("FAILED " + name + ": expected " + expected + " but got " + actual);
+        }
+    }
+}
