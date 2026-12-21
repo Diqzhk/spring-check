@@ -12,6 +12,7 @@ public class Tests {
         fieldInjection();
         systemOut();
         output();
+        emptyCatch();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -37,7 +38,8 @@ public class Tests {
         String file = "src/main/java/UserController.java";
         finds("field on next line", rule, file, "class A {\n    @Autowired\n    private UserService service;\n}", 2);
         finds("field on same line", rule, file, "@Autowired private UserService service;", 1);
-        finds("field with qualifier", rule, file, "@Autowired\n@Qualifier(\"main\")\nprivate Map<String, User> users;", 1);
+        finds("field with qualifier", rule, file, "@Autowired\n@Qualifier(\"main\")\nprivate Map<String, User> users;",
+                1);
         findsNothing("constructor", rule, file, "@Autowired\npublic UserController(UserService service) {");
         findsNothing("setter", rule, file, "@Autowired\npublic void setService(UserService service) {");
         findsNothing("no annotation", rule, file, "private final UserService service;");
@@ -77,5 +79,27 @@ public class Tests {
             failed++;
             System.out.println("FAILED " + name + ": expected " + expected + " but got " + actual);
         }
+    }
+
+    private static void emptyCatch() {
+        Rule rule = new EmptyCatchRule();
+        String file = "src/main/java/UserService.java";
+
+        finds("empty single-line catch", rule, file,
+                "} catch (Exception e) {}", 1);
+
+        finds("empty multiline catch", rule, file,
+                "} catch (Exception e) {\n}", 1);
+
+        findsNothing("non-empty catch", rule, file,
+                "} catch (Exception e) {\n"
+                        + "log.error(\"Could not save user\", e);\n}");
+        findsNothing("incomplete catch at end of file", rule, file,
+                "} catch (Exception e) {");
+        findsNothing("incomplete catch at end of file", rule, file,
+                "} catch (Exception e) {");
+        findsNothing("commented catch", rule, file,
+                "// catch (Exception e) {}");
+
     }
 }
