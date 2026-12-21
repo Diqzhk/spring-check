@@ -1,0 +1,15 @@
+name: Spring Check
+description: Finds common beginner mistakes in Spring Boot projects
+inputs:
+  path:
+    description: Folder to check
+    default: .
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CHECK_PATH: ${{ inputs.path }}
+      run: |
+        javac -d "$RUNNER_TEMP/spring-check" "$GITHUB_ACTION_PATH"/src/springcheck/*.java
+        java -cp "$RUNNER_TEMP/spring-check" springcheck.Main "$CHECK_PATH"
