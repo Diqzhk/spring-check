@@ -10,6 +10,7 @@ public class Tests {
     public static void main(String[] args) {
         hardcodedSecret();
         fieldInjection();
+        privateTransactional();
         systemOut();
         output();
         System.out.println(passed + " passed, " + failed + " failed");
@@ -41,6 +42,17 @@ public class Tests {
         findsNothing("constructor", rule, file, "@Autowired\npublic UserController(UserService service) {");
         findsNothing("setter", rule, file, "@Autowired\npublic void setService(UserService service) {");
         findsNothing("no annotation", rule, file, "private final UserService service;");
+    }
+
+    private static void privateTransactional() {
+        Rule rule = new PrivateTransactionalRule();
+        String file = "src/main/java/OrderService.java";
+        finds("private method on next line", rule, file, "class A {\n    @Transactional\n    private void save() {\n    }\n}", 2);
+        finds("private method on same line", rule, file, "@Transactional private void save() {", 1);
+        finds("private method with options", rule, file, "@Transactional(readOnly = true)\nprivate List<String> findAll() {", 1);
+        findsNothing("public method", rule, file, "@Transactional\npublic void save() {");
+        findsNothing("protected method", rule, file, "@Transactional\nprotected void save() {");
+        findsNothing("different annotation", rule, file, "@TransactionalEventListener\nprivate void onOrder() {");
     }
 
     private static void systemOut() {
