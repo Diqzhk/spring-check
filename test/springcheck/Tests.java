@@ -1,16 +1,21 @@
 package springcheck;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 public class Tests {
     private static int passed = 0;
     private static int failed = 0;
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         hardcodedSecret();
         fieldInjection();
         systemOut();
+        skipsBuildFolders();
         output();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
@@ -50,6 +55,28 @@ public class Tests {
         finds("err", rule, file, "System.err.println(\"bad\");", 1);
         findsNothing("comment", rule, file, "// System.out.println(a);");
         findsNothing("logger", rule, file, "log.info(\"saved\");");
+    }
+
+    private static void skipsBuildFolders() throws IOException {
+        Path root = Files.createTempDirectory("spring-check-");
+        try {
+            Path source = root.resolve("src/main/java/Example.java");
+            Files.createDirectories(source.getParent());
+            Files.writeString(source, "System.out.println(1);");
+            for (String folder : List.of("target", "build", "node_modules")) {
+                Path directory = Files.createDirectory(root.resolve(folder));
+                Files.copy(source, directory.resolve(source.getFileName()));
+            }
+
+            List<Path> reported = Main.check(root).stream().map(problem -> Path.of(problem.file())).toList();
+            same("skips build folders", List.of(source), reported);
+        } finally {
+            try (var paths = Files.walk(root)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
+        }
     }
 
     private static void output() {
