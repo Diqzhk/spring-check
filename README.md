@@ -10,6 +10,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 |---|---|
 | `hardcoded-secret` | A password, secret, token or API key written in `application.properties` or `application.yml` |
 | `field-injection` | `@Autowired` on a field instead of a constructor |
+| `private-transactional` | `@Transactional` on a `private` method, which Spring ignores |
 | `system-out` | `System.out.println` instead of a logger |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.

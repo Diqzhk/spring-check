@@ -7,6 +7,7 @@ public class Rules {
         return List.of(
                 new HardcodedSecretRule(),
                 new FieldInjectionRule(),
+                new PrivateTransactionalRule(),
                 new SystemOutRule());
     }
 }
