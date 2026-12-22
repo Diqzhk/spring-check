@@ -12,6 +12,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `field-injection` | `@Autowired` on a field instead of a constructor |
 | `private-transactional` | `@Transactional` on a `private` method, which Spring ignores |
 | `system-out` | `System.out.println` instead of a logger |
+| `empty-catch` | An empty catch block that silently ignores an exception |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 

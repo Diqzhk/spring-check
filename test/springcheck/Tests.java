@@ -18,6 +18,7 @@ public class Tests {
         systemOut();
         skipsBuildFolders();
         output();
+        emptyCatch();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -116,5 +117,25 @@ public class Tests {
             failed++;
             System.out.println("FAILED " + name + ": expected " + expected + " but got " + actual);
         }
+    }
+
+    private static void emptyCatch() {
+        Rule rule = new EmptyCatchRule();
+        String file = "src/main/java/UserService.java";
+
+        finds("empty single-line catch", rule, file,
+                "} catch (Exception e) {}", 1);
+
+        finds("empty multiline catch", rule, file,
+                "} catch (Exception e) {\n}", 1);
+
+        findsNothing("non-empty catch", rule, file,
+                "} catch (Exception e) {\n"
+                        + "log.error(\"Could not save user\", e);\n}");
+        findsNothing("incomplete catch at end of file", rule, file,
+                "} catch (Exception e) {");
+        findsNothing("commented catch", rule, file,
+                "// catch (Exception e) {}");
+
     }
 }
