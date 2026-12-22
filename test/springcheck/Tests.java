@@ -1,16 +1,22 @@
 package springcheck;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 public class Tests {
     private static int passed = 0;
     private static int failed = 0;
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         hardcodedSecret();
         fieldInjection();
+        privateTransactional();
         systemOut();
+        skipsBuildFolders();
         output();
         emptyCatch();
         System.out.println(passed + " passed, " + failed + " failed");
@@ -44,6 +50,17 @@ public class Tests {
         findsNothing("no annotation", rule, file, "private final UserService service;");
     }
 
+    private static void privateTransactional() {
+        Rule rule = new PrivateTransactionalRule();
+        String file = "src/main/java/OrderService.java";
+        finds("private method on next line", rule, file, "class A {\n    @Transactional\n    private void save() {\n    }\n}", 2);
+        finds("private method on same line", rule, file, "@Transactional private void save() {", 1);
+        finds("private method with options", rule, file, "@Transactional(readOnly = true)\nprivate List<String> findAll() {", 1);
+        findsNothing("public method", rule, file, "@Transactional\npublic void save() {");
+        findsNothing("protected method", rule, file, "@Transactional\nprotected void save() {");
+        findsNothing("different annotation", rule, file, "@TransactionalEventListener\nprivate void onOrder() {");
+    }
+
     private static void systemOut() {
         Rule rule = new SystemOutRule();
         String file = "src/main/java/UserService.java";
@@ -51,6 +68,28 @@ public class Tests {
         finds("err", rule, file, "System.err.println(\"bad\");", 1);
         findsNothing("comment", rule, file, "// System.out.println(a);");
         findsNothing("logger", rule, file, "log.info(\"saved\");");
+    }
+
+    private static void skipsBuildFolders() throws IOException {
+        Path root = Files.createTempDirectory("spring-check-");
+        try {
+            Path source = root.resolve("src/main/java/Example.java");
+            Files.createDirectories(source.getParent());
+            Files.writeString(source, "System.out.println(1);");
+            for (String folder : List.of("target", "build", "node_modules")) {
+                Path directory = Files.createDirectory(root.resolve(folder));
+                Files.copy(source, directory.resolve(source.getFileName()));
+            }
+
+            List<Path> reported = Main.check(root).stream().map(problem -> Path.of(problem.file())).toList();
+            same("skips build folders", List.of(source), reported);
+        } finally {
+            try (var paths = Files.walk(root)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
+        }
     }
 
     private static void output() {
