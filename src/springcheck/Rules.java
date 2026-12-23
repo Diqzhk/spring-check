@@ -12,6 +12,7 @@ public class Rules {
                 new MissingValidRule(),
                 new SystemOutRule(),
                 new OpenRequestsRule(),
-                new EmptyCatchRule());
+                new EmptyCatchRule(),
+                new ErrorStacktraceRule());
     }
 }
