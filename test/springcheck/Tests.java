@@ -19,6 +19,7 @@ public class Tests {
         skipsBuildFolders();
         output();
         emptyCatch();
+        openRequests();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -137,5 +138,22 @@ public class Tests {
         findsNothing("commented catch", rule, file,
                 "// catch (Exception e) {}");
 
+    }
+
+    private static void openRequests() {
+        Rule rule = new OpenRequestsRule();
+        String file = "src/main/java/SecurityConfig.java";
+
+        finds("same-line anyRequest permitAll", rule, file, ".anyRequest().permitAll()", 1);
+        finds("lambda style anyRequest permitAll", rule, file,
+                "http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll());", 1);
+        finds("multiline anyRequest permitAll", rule, file,
+                "auth.anyRequest()\n    .permitAll();", 1);
+        findsNothing("authenticated", rule, file, ".anyRequest().authenticated()");
+        findsNothing("specific route permitAll", rule, file, ".requestMatchers(\"/login\").permitAll()");
+        findsNothing("specific route multiline permitAll", rule, file,
+                ".requestMatchers(\"/public/**\")\n    .permitAll()");
+        findsNothing("commented line", rule, file, "// .anyRequest().permitAll()");
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
     }
 }
