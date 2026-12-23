@@ -11,6 +11,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `hardcoded-secret` | A password, secret, token or API key written in `application.properties` or `application.yml` |
 | `field-injection` | `@Autowired` on a field instead of a constructor |
 | `private-transactional` | `@Transactional` on a `private` method, which Spring ignores |
+| `missing-valid` | `@RequestBody` without `@Valid` or `@Validated`, so validation annotations are skipped |
 | `system-out` | `System.out.println` instead of a logger |
 | `empty-catch` | An empty catch block that silently ignores an exception |
 
