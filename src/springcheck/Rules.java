@@ -9,6 +9,7 @@ public class Rules {
                 new FieldInjectionRule(),
                 new PrivateTransactionalRule(),
                 new MissingValidRule(),
+                new RequestMappingAnyMethodRule(),
                 new SystemOutRule(),
                 new OpenRequestsRule(),
                 new EmptyCatchRule());

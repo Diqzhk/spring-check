@@ -17,6 +17,7 @@ public class Tests {
         fieldInjection();
         privateTransactional();
         missingValid();
+        requestMappingAnyMethod();
         systemOut();
         skipsBuildFolders();
         inlineIgnore();
@@ -78,6 +79,36 @@ public class Tests {
         findsNothing("validated before request body", rule, file, "public User save(@Validated @RequestBody User user) {");
         findsNothing("valid on previous line", rule, file, "public User save(\n    @Valid\n    @RequestBody User user) {");
         findsNothing("commented line", rule, file, "// public User save(@RequestBody User user) {");
+    }
+
+    private static void requestMappingAnyMethod() {
+        Rule rule = new RequestMappingAnyMethodRule();
+        String file = "src/main/java/UserController.java";
+        finds("path only", rule, file, "@RequestMapping(\"/users\")\npublic List<User> users() {", 1);
+        finds("named path", rule, file, "@RequestMapping(value = \"/users\")", 1);
+        finds("no options", rule, file, "@RequestMapping\npublic List<User> users() {", 1);
+        finds("method on same line", rule, file, "@RequestMapping(\"/users\") public List<User> users() {", 1);
+        finds("another annotation follows", rule, file,
+                "@RequestMapping(\"/users\")\n@PreAuthorize(\"hasRole('ADMIN')\")\npublic List<User> users() {", 1);
+        finds("options on several lines", rule, file,
+                "@RequestMapping(\n    value = \"/users\",\n    produces = \"text/plain\")\npublic String users() {", 1);
+        finds("method only in the path", rule, file, "@RequestMapping(\"/users?method=x\")\npublic String users() {", 1);
+        finds("method in a class with a prefix", rule, file,
+                "@RequestMapping(\"/api\")\nclass A {\n    @RequestMapping(\"/users\")\n    String users() {", 3);
+        findsNothing("with a method", rule, file,
+                "@RequestMapping(value = \"/users\", method = RequestMethod.GET)\npublic List<User> users() {");
+        findsNothing("method on a later line", rule, file,
+                "@RequestMapping(\n    value = \"/users\",\n    method = RequestMethod.GET)\npublic List<User> users() {");
+        findsNothing("method after a list of paths", rule, file,
+                "@RequestMapping(value = {\n    \"/a\", \"/b\" },\n    method = RequestMethod.GET)\npublic String users() {");
+        findsNothing("class after a list in another annotation", rule, file,
+                "@RequestMapping(\"/api\")\n@Import({\n    A.class })\npublic class UserController {");
+        findsNothing("specific mapping", rule, file, "@GetMapping(\"/users\")\npublic List<User> users() {");
+        findsNothing("class", rule, file, "@RequestMapping(\"/api\")\npublic class UserController {");
+        findsNothing("class after another annotation", rule, file,
+                "@RequestMapping(\"/api\")\n@CrossOrigin(origins = \"https://example.com\")\npublic final class UserController {");
+        findsNothing("interface", rule, file, "@RequestMapping(\"/api\")\ninterface UserApi {");
+        findsNothing("commented line", rule, file, "// @RequestMapping(\"/users\")\npublic List<User> users() {");
     }
 
     private static void systemOut() {
