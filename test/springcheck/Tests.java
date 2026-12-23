@@ -16,6 +16,7 @@ public class Tests {
         hardcodedSecret();
         fieldInjection();
         privateTransactional();
+        missingValid();
         systemOut();
         skipsBuildFolders();
         inlineIgnore();
@@ -63,6 +64,20 @@ public class Tests {
         findsNothing("public method", rule, file, "@Transactional\npublic void save() {");
         findsNothing("protected method", rule, file, "@Transactional\nprotected void save() {");
         findsNothing("different annotation", rule, file, "@TransactionalEventListener\nprivate void onOrder() {");
+    }
+
+    private static void missingValid() {
+        Rule rule = new MissingValidRule();
+        String file = "src/main/java/UserController.java";
+        finds("request body without valid", rule, file, "public User save(@RequestBody User user) {", 1);
+        finds("valid only on another parameter", rule, file, "public User update(@Valid @PathVariable Long id, @RequestBody User user) {", 1);
+        finds("request body with options and no valid", rule, file, "public User save(@RequestBody(required = false) User user) {", 1);
+        findsNothing("valid before request body", rule, file, "public User save(@Valid @RequestBody User user) {");
+        findsNothing("valid after request body", rule, file, "public User save(@RequestBody @Valid User user) {");
+        findsNothing("valid after request body with options", rule, file, "public User save(@RequestBody(required = false) @Valid User user) {");
+        findsNothing("validated before request body", rule, file, "public User save(@Validated @RequestBody User user) {");
+        findsNothing("valid on previous line", rule, file, "public User save(\n    @Valid\n    @RequestBody User user) {");
+        findsNothing("commented line", rule, file, "// public User save(@RequestBody User user) {");
     }
 
     private static void systemOut() {
