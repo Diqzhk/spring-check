@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 
 public class Main {
@@ -20,10 +22,19 @@ public class Main {
         for (Problem problem : problems) {
             System.out.println(github ? annotation(problem) : text(problem));
         }
+        countByRule(problems).forEach((rule, count) -> System.out.println(rule + ": " + count));
         System.out.println(problems.size() + " problem(s) found");
         if (!problems.isEmpty()) {
             System.exit(1);
         }
+    }
+
+    static Map<String, Integer> countByRule(List<Problem> problems) {
+        Map<String, Integer> counts = new TreeMap<>();
+        for (Problem problem : problems) {
+            counts.merge(problem.rule(), 1, Integer::sum);
+        }
+        return counts;
     }
 
     static List<Problem> check(Path root) throws IOException {

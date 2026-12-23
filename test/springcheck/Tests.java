@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 public class Tests {
     private static int passed = 0;
@@ -19,6 +20,7 @@ public class Tests {
         skipsBuildFolders();
         inlineIgnore();
         output();
+        countByRule();
         emptyCatch();
         openRequests();
         System.out.println(passed + " passed, " + failed + " failed");
@@ -121,6 +123,16 @@ public class Tests {
                 }
             }
         }
+    }
+
+    private static void countByRule() {
+        Map<String, Integer> counts = Main.countByRule(List.of(
+                new Problem("A.java", 1, "system-out", "Print"),
+                new Problem("A.java", 2, "field-injection", "Injection"),
+                new Problem("B.java", 3, "system-out", "Print")));
+        same("counts problems across files", Map.of("field-injection", 1, "system-out", 2), counts);
+        same("rules in alphabetical order", List.of("field-injection", "system-out"), List.copyOf(counts.keySet()));
+        same("no counts without problems", Map.of(), Main.countByRule(List.of()));
     }
 
     private static void output() {
