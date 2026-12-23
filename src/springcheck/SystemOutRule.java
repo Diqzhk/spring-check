@@ -2,8 +2,14 @@ package springcheck;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 public class SystemOutRule implements Rule {
+    private static final Pattern PRINT = Pattern.compile("\\bSystem\\.(?:out|err)\\.print");
+    // Characters are matched too, so that '"' does not look like the start of a string.
+    private static final Pattern TEXT = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])+'");
+    private static final Pattern COMMENT = Pattern.compile("//.*|/\\*.*?(?:\\*/|$)");
+
     @Override
     public String name() {
         return "system-out";
@@ -18,12 +24,20 @@ public class SystemOutRule implements Rule {
     public List<Problem> run(String file, List<String> lines) {
         List<Problem> problems = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
-            String line = lines.get(i).trim();
-            if (line.startsWith("System.out.print") || line.startsWith("System.err.print")) {
+            if (PRINT.matcher(code(lines.get(i))).find()) {
                 problems.add(new Problem(file, i + 1, name(),
                         "This prints straight to the console. Use a logger, so you can control the level and format."));
             }
         }
         return problems;
+    }
+
+    /** The line without strings and comments. */
+    private static String code(String line) {
+        if (line.trim().startsWith("*")) {
+            return ""; // inside a block comment
+        }
+        String withoutText = TEXT.matcher(line).replaceAll("\"\"");
+        return COMMENT.matcher(withoutText).replaceAll("");
     }
 }

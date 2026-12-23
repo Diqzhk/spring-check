@@ -85,7 +85,16 @@ public class Tests {
         String file = "src/main/java/UserService.java";
         finds("println", rule, file, "int a = 1;\nSystem.out.println(a);", 2);
         finds("err", rule, file, "System.err.println(\"bad\");", 1);
+        finds("print after a condition", rule, file, "if (a > 1) System.out.println(a);", 1);
+        finds("err in a lambda", rule, file, "items.forEach(item -> System.err.print(item));", 1);
+        finds("print after a string", rule, file, "String a = \"x // y\"; System.out.println(a);", 1);
+        finds("print after a quote character", rule, file, "if (c == '\"') System.out.println(\"quote\");", 1);
         findsNothing("comment", rule, file, "// System.out.println(a);");
+        findsNothing("comment after code", rule, file, "log.info(a); // System.out.println(a);");
+        findsNothing("block comment", rule, file, "/*\n * System.out.println(a);\n */");
+        findsNothing("text in a string", rule, file, "String a = \"System.out.println\";");
+        findsNothing("text in a string with escaped quotes", rule, file, "String a = \"\\\"System.out.println(a)\\\"\";");
+        findsNothing("other class", rule, file, "FileSystem.out.println(a);");
         findsNothing("logger", rule, file, "log.info(\"saved\");");
     }
 
