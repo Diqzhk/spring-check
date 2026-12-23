@@ -17,6 +17,7 @@ public class Tests {
         privateTransactional();
         systemOut();
         skipsBuildFolders();
+        inlineIgnore();
         output();
         emptyCatch();
         System.out.println(passed + " passed, " + failed + " failed");
@@ -83,6 +84,35 @@ public class Tests {
 
             List<Path> reported = Main.check(root).stream().map(problem -> Path.of(problem.file())).toList();
             same("skips build folders", List.of(source), reported);
+        } finally {
+            try (var paths = Files.walk(root)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
+        }
+    }
+
+    private static void inlineIgnore() throws IOException {
+        Path root = Files.createTempDirectory("spring-check-ignore-");
+        try {
+            Path javaFile = root.resolve("src/main/java/Example.java");
+            Files.createDirectories(javaFile.getParent());
+            Files.writeString(javaFile,
+                    "System.out.println(\"Starting\"); // spring-check:ignore\n"
+                            + "System.out.println(\"Flagged\");\n");
+
+            Path propsFile = root.resolve("src/main/resources/application.properties");
+            Files.createDirectories(propsFile.getParent());
+            Files.writeString(propsFile,
+                    "app.demo.password=demo # spring-check:ignore\n"
+                            + "app.real.password=secret\n");
+
+            List<String> reported = Main.check(root).stream()
+                    .map(p -> Path.of(p.file()).getFileName() + ":" + p.line())
+                    .toList();
+            same("inline ignore skips marked lines",
+                    List.of("Example.java:2", "application.properties:2"), reported);
         } finally {
             try (var paths = Files.walk(root)) {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {

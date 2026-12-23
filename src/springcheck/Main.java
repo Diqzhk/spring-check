@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 
 public class Main {
     private static final Set<String> SKIP = Set.of(".git", "target", "build", "node_modules", "out");
+    private static final String IGNORE_MARKER = "spring-check:ignore";
 
     public static void main(String[] args) throws IOException {
         Path root = Path.of(args.length > 0 ? args[0] : ".");
@@ -39,14 +40,27 @@ public class Main {
 
     private static List<Problem> checkFile(Path file) throws IOException {
         String name = file.normalize().toString().replace('\\', '/');
+        List<Rule> matchingRules = Rules.all().stream().filter(rule -> rule.checks(name)).toList();
+        if (matchingRules.isEmpty()) {
+            return List.of();
+        }
+        String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+        List<String> lines = text.lines().toList();
         List<Problem> problems = new ArrayList<>();
-        for (Rule rule : Rules.all()) {
-            if (rule.checks(name)) {
-                String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
-                problems.addAll(rule.run(name, text.lines().toList()));
+        for (Rule rule : matchingRules) {
+            for (Problem problem : rule.run(name, lines)) {
+                if (!isIgnored(lines, problem.line())) {
+                    problems.add(problem);
+                }
             }
         }
         return problems;
+    }
+
+    private static boolean isIgnored(List<String> lines, int lineNumber) {
+        return lineNumber >= 1
+                && lineNumber <= lines.size()
+                && lines.get(lineNumber - 1).contains(IGNORE_MARKER);
     }
 
     private static boolean skipped(Path root, Path file) {

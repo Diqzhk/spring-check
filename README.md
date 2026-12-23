@@ -61,6 +61,18 @@ src/main/resources/application.properties:6 [hardcoded-secret] spring.datasource
 1 problem(s) found
 ```
 
+## Ignoring a line
+
+Add `spring-check:ignore` in a comment on the same line to skip a known exception:
+
+```java
+System.out.println("Starting"); // spring-check:ignore
+```
+
+```properties
+app.demo.password=demo # spring-check:ignore
+```
+
 ## Limits
 
 Spring Check reads your code line by line, so it can miss problems or flag something that is fine. It is a helper, not a security scanner. If you find a wrong result, please open an issue.
