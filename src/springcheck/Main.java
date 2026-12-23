@@ -15,7 +15,19 @@ public class Main {
     private static final Set<String> SKIP = Set.of(".git", "target", "build", "node_modules", "out");
     private static final String IGNORE_MARKER = "spring-check:ignore";
 
+    static List<String> listRules() {
+        return Rules.all().stream()
+                .map(Rule::name)
+                .sorted()
+                .toList();
+    }
+
     public static void main(String[] args) throws IOException {
+        if (args.length > 0 && "--list-rules".equals(args[0])) {
+            listRules().forEach(System.out::println);
+            return;
+        }
+
         Path root = Path.of(args.length > 0 ? args[0] : ".");
         List<Problem> problems = check(root);
         boolean github = "true".equals(System.getenv("GITHUB_ACTIONS"));

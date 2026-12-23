@@ -24,6 +24,7 @@ public class Tests {
         countByRule();
         emptyCatch();
         openRequests();
+        listRules();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -212,5 +213,22 @@ public class Tests {
                 ".requestMatchers(\"/public/**\")\n    .permitAll()");
         findsNothing("commented line", rule, file, "// .anyRequest().permitAll()");
         same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
+    private static void listRules() {
+        List<String> names = Main.listRules();
+
+        List<String> registeredNames = Rules.all().stream()
+                .map(Rule::name)
+                .toList();
+
+        same("rule names are sorted",
+                names.stream().sorted().toList(), names);
+
+        same("all registered rules are listed",
+                true, names.containsAll(registeredNames));
+
+        same("one entry per registered rule",
+                registeredNames.size(), names.size());
     }
 }
