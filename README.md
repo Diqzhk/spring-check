@@ -1,6 +1,6 @@
 # Spring Check
 
-> 🎁 **Contributor giveaway:** get a pull request merged and get a free week of Claude Pro. 9 passes. [How it works →](https://github.com/Siddardha-CH/spring-check/issues/31)
+> **Contributor giveaway:** get a pull request merged and get a free week of Claude Pro. 9 passes. [How it works →](https://github.com/Siddardha-CH/spring-check/issues/31)
 
 Finds common beginner mistakes in Spring Boot projects and shows them on your pull request.
 
