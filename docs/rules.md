@@ -267,3 +267,21 @@ try {
 ```
 
 Use the exception as the final logger argument so the stack trace is retained in server logs, and propagate the failure if the caller must know about it.
+
+## sql-concatenation
+
+Adding a value to a SQL string lets the value change the query, so a user can read or change rows they should not reach.
+
+**Before**
+
+```java
+jdbcTemplate.queryForList("select * from users where name = '" + name + "'");
+```
+
+**After**
+
+```java
+jdbcTemplate.queryForList("select * from users where name = ?", name);
+```
+
+Pass values as parameters (`?` or `:name`), and the driver keeps them apart from the SQL. Parameters cannot name a table or column, so pick those from a fixed list in your code rather than from user input.
