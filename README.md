@@ -65,6 +65,12 @@ src/main/resources/application.properties:6 [hardcoded-secret] spring.datasource
 1 problem(s) found
 ```
 
+To list all available rules in alphabetical order without scanning any files:
+
+```bash
+java -cp out springcheck.Main --list-rules
+```
+
 ## Ignoring a line
 
 Add `spring-check:ignore` in a comment on the same line to skip a known exception:
