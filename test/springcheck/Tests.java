@@ -27,6 +27,7 @@ public class Tests {
         emptyCatch();
         openRequests();
         listRules();
+        errorStacktrace();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -45,6 +46,22 @@ public class Tests {
         findsNothing("commented line", rule, file, "#app.secret=abc123");
         findsNothing("other setting", rule, file, "app.jwt.expiration-ms=86400000");
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+    }
+
+    private static void errorStacktrace() {
+        Rule rule = new ErrorStacktraceRule();
+        String file = "src/main/resources/application.properties";
+        finds("always in properties", rule, file, "server.port=8080\nserver.error.include-stacktrace=always", 2);
+        finds("always in nested yaml", rule, "application.yml", "server:\n  error:\n    include-stacktrace: always", 3);
+        finds("always on one yaml line", rule, "application-prod.yaml", "server.error.include-stacktrace: \"always\" # todo", 1);
+        findsNothing("never", rule, file, "server.error.include-stacktrace=never");
+        findsNothing("on param", rule, file, "server.error.include-stacktrace=on_param");
+        findsNothing("never in yaml", rule, "application.yml", "    include-stacktrace: never");
+        findsNothing("commented stacktrace", rule, file, "#server.error.include-stacktrace=always");
+        findsNothing("other error setting", rule, file, "server.error.include-message=always");
+        same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
+        same("skips test stacktrace settings", false, rule.checks("src/test/resources/application.yml"));
+        same("skips java", false, rule.checks("src/main/java/Application.java"));
     }
 
     private static void fieldInjection() {

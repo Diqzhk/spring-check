@@ -19,6 +19,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `system-out` | `System.out.println` instead of a logger |
 | `open-requests` | `.anyRequest().permitAll()` leaving unmatched endpoints open to everyone |
 | `empty-catch` | An empty catch block that silently ignores an exception |
+| `error-stacktrace` | `server.error.include-stacktrace=always`, which sends stack traces to anyone who triggers an error |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 

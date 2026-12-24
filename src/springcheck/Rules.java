@@ -13,6 +13,7 @@ public class Rules {
                 new RequestMappingAnyMethodRule(),
                 new SystemOutRule(),
                 new OpenRequestsRule(),
-                new EmptyCatchRule());
+                new EmptyCatchRule(),
+                new ErrorStacktraceRule());
     }
 }
