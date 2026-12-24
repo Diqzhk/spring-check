@@ -9,12 +9,12 @@ public final class JsonOutput {
 
     /** One object per problem, in an array. */
     static String problems(List<Problem> problems) {
-        return array(problems.stream().map(JsonOutput::problem).toList());
+        return array(problems.stream().map(JsonOutput::problem).toList(), "");
     }
 
     /** The rule names, in an array. */
     static String names(List<String> names) {
-        return array(names.stream().map(JsonOutput::quote).toList());
+        return array(names.stream().map(JsonOutput::quote).toList(), "");
     }
 
     /** A JSON string in quotes. Every control character below U+0020 is escaped. */
@@ -48,10 +48,11 @@ public final class JsonOutput {
                 + ", \"message\": " + quote(problem.message()) + "}";
     }
 
-    private static String array(List<String> items) {
+    /** An array with one item per line. indent is the indentation of the line that holds the array. */
+    static String array(List<String> items, String indent) {
         if (items.isEmpty()) {
             return "[]";
         }
-        return "[\n  " + String.join(",\n  ", items) + "\n]";
+        return "[\n" + indent + "  " + String.join(",\n" + indent + "  ", items) + "\n" + indent + "]";
     }
 }

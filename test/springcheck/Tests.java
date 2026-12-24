@@ -1,6 +1,7 @@
 package springcheck;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -24,6 +25,7 @@ public class Tests {
         inlineIgnore();
         output();
         jsonOutput();
+        sarifOutput();
         arguments();
         countByRule();
         emptyCatch();
@@ -288,6 +290,51 @@ public class Tests {
         same("rule names", "[\n  \"a\",\n  \"b\"\n]", JsonOutput.names(List.of("a", "b")));
     }
 
+    private static void sarifOutput() {
+        Path base = Path.of("").toAbsolutePath();
+        String empty = SarifOutput.log(List.of(), base);
+        same("log starts with schema and version", true, empty.startsWith(
+                "{\n  \"$schema\": \"https://json.schemastore.org/sarif-2.1.0.json\",\n  \"version\": \"2.1.0\",\n  \"runs\": ["));
+        same("log names the tool", true, empty.contains("\"name\": \"spring-check\""));
+        same("empty log has an empty results array", true, empty.contains("\"results\": []"));
+        same("one rule per registered rule", Rules.all().size(), occurrences(empty, "\"shortDescription\""));
+        for (Rule rule : Rules.all()) {
+            same("rule " + rule.name() + " is listed", true,
+                    empty.contains("{\"id\": \"" + rule.name() + "\", \"shortDescription\""));
+        }
+
+        same("rule title comes from its name", "Field injection", SarifOutput.title("field-injection"));
+
+        Problem first = new Problem(base.resolve("src/main/java/A.java").toString(), 3, "system-out", "Use a logger.");
+        Problem second = new Problem("src/main/resources/application.properties", 6, "hardcoded-secret", "Read \"it\" now");
+        String two = SarifOutput.log(List.of(first, second), base);
+        same("one result per problem", 2, occurrences(two, "\"ruleId\""));
+        same("result with its location", true, two.contains("{\"ruleId\": \"system-out\", \"level\": \"warning\", "
+                + "\"message\": {\"text\": \"Use a logger.\"}, \"locations\": [{\"physicalLocation\": "
+                + "{\"artifactLocation\": {\"uri\": \"src/main/java/A.java\"}, \"region\": {\"startLine\": 3}}}]}"));
+        same("message quotes are escaped", true, two.contains("\"text\": \"Read \\\"it\\\" now\""));
+        same("second location", true, two.contains(
+                "\"uri\": \"src/main/resources/application.properties\"}, \"region\": {\"startLine\": 6}"));
+
+        same("relative path", "src/main/java/A.java", SarifOutput.uri("src/main/java/A.java", base));
+        same("leading ./ is removed", "src/A.java", SarifOutput.uri("./src/A.java", base));
+        same("absolute path inside the folder", "src/A.java", SarifOutput.uri(base.resolve("src/A.java").toString(), base));
+        same("backslashes become slashes", "src/A.java", SarifOutput.uri("src\\A.java", base));
+        String encoded = SarifOutput.uri("my dir/a \"b\" \u00e9.java", base);
+        same("spaces, quotes and non-ASCII are percent-encoded", "my%20dir/a%20%22b%22%20%C3%A9.java", encoded);
+        same("encoded uri is a valid URI", encoded, URI.create(encoded).toString());
+        same("path outside the folder keeps ..", "../other/A.java",
+                SarifOutput.uri(base.resolve("../other/A.java").toString(), base));
+    }
+
+    private static int occurrences(String text, String part) {
+        int count = 0;
+        for (int at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + part.length())) {
+            count++;
+        }
+        return count;
+    }
+
     private static void arguments() {
         same("no options", new Main.Arguments("text", false, "."), Main.parse(new String[0]));
         same("folder", new Main.Arguments("text", false, "proj"), Main.parse(new String[] {"proj"}));
@@ -305,12 +352,19 @@ public class Tests {
                 Main.parse(new String[] {"proj", "--list-rules"}));
         same("extra folder is ignored", new Main.Arguments("text", false, "proj"),
                 Main.parse(new String[] {"proj", "other"}));
-        same("format with no value", "--format needs a value: text or json.", usageError("--format"));
-        same("format before another option", "--format needs a value: text or json.",
+        same("format with no value", "--format needs a value: text, json or sarif.", usageError("--format"));
+        same("format before another option", "--format needs a value: text, json or sarif.",
                 usageError("--format", "--list-rules"));
+        same("sarif format", new Main.Arguments("sarif", false, "proj"),
+                Main.parse(new String[] {"--format", "sarif", "proj"}));
+        same("list rules with sarif is an error", "--list-rules does not take --format sarif. Use text or json.",
+                usageError("--list-rules", "--format", "sarif"));
+        same("sarif with list rules after it is an error",
+                "--list-rules does not take --format sarif. Use text or json.",
+                usageError("--format", "sarif", "--list-rules"));
         same("format given twice", "--format is given more than once.",
                 usageError("--format", "json", "--format", "text"));
-        same("unknown format", "Unknown format 'xml'. Use text or json.", usageError("--format", "xml", "proj"));
+        same("unknown format", "Unknown format 'xml'. Use text, json or sarif.", usageError("--format", "xml", "proj"));
         same("format with equals sign", "Unknown option '--format=json'.", usageError("--format=json", "proj"));
         same("unknown option", "Unknown option '--bogus'.", usageError("--bogus"));
     }

@@ -94,6 +94,40 @@ java -cp out springcheck.Main --format json ../my-project
 
 Stdout holds only the array. The per-rule counts and the summary line go to stderr. The exit code is the same as the text format: 1 when problems are found, 0 when none are. GitHub annotations are printed only in the text format. `--format text` is the same as no flag, and `--list-rules --format json` prints the rule names as a JSON array. An unknown format prints an error and exits with code 2.
 
+## SARIF for GitHub code scanning
+
+`--format sarif` prints a [SARIF 2.1.0](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning) file. GitHub code scanning shows its problems under **Security → Code scanning** and on pull requests. The Action above does not write SARIF, so this workflow runs the tool directly. Run it from the repository root, so that each path in the file is relative to the repository. For a Spring project in a subfolder, replace `.` with that folder, such as `backend`.
+
+```yaml
+name: Spring Check SARIF
+on: [push, pull_request]
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Get Spring Check
+        run: git clone --depth 1 https://github.com/Siddardha-CH/spring-check.git "$RUNNER_TEMP/spring-check"
+      - name: Compile Spring Check
+        run: javac -d "$RUNNER_TEMP/classes" "$RUNNER_TEMP"/spring-check/src/springcheck/*.java
+      - name: Run Spring Check
+        run: java -cp "$RUNNER_TEMP/classes" springcheck.Main --format sarif . > spring-check.sarif
+      - name: Upload to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: spring-check.sarif
+```
+
+The run step fails when problems are found, as the Action does. The upload step still runs, so the alerts appear anyway. As with JSON, stdout holds only the file and the counts go to stderr. `--list-rules` does not take `--format sarif`; that combination prints an error and exits with code 2. Code scanning must be enabled for the repository. The latest release, v0.2.0, has no SARIF output, so the workflow clones the default branch; once a release includes `--format sarif`, clone that tag instead. Pull requests from forks get a read-only token, so the upload cannot write their alerts.
+
 ## Ignoring a line
 
 Add `spring-check:ignore` in a comment on the same line to skip a known exception:
