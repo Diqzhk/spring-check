@@ -15,8 +15,8 @@ import java.util.stream.Stream;
 public class Main {
     private static final Set<String> SKIP = Set.of(".git", "target", "build", "node_modules", "out");
     private static final String IGNORE_MARKER = "spring-check:ignore";
-    private static final Set<String> FORMATS = Set.of("text", "json");
-    private static final String USAGE = "Usage: java -cp out springcheck.Main [--format text|json] [--list-rules] [folder]";
+    private static final Set<String> FORMATS = Set.of("text", "json", "sarif");
+    private static final String USAGE = "Usage: java -cp out springcheck.Main [--format text|json|sarif] [--list-rules] [folder]";
 
     static List<String> listRules() {
         return Rules.all().stream()
@@ -39,11 +39,11 @@ public class Main {
             System.exit(2);
             return;
         }
-        boolean json = "json".equals(arguments.format());
+        String format = arguments.format();
 
         if (arguments.listRules()) {
             List<String> names = listRules();
-            if (json) {
+            if ("json".equals(format)) {
                 printUtf8(JsonOutput.names(names));
             } else {
                 names.forEach(System.out::println);
@@ -52,10 +52,12 @@ public class Main {
         }
 
         List<Problem> problems = check(Path.of(arguments.folder()));
-        // With json, stdout holds only the array, so the counts and the summary go to stderr.
-        PrintStream summary = json ? System.err : System.out;
-        if (json) {
+        // Json and SARIF keep stdout for the document alone, so the counts and the summary go to stderr.
+        PrintStream summary = "text".equals(format) ? System.out : System.err;
+        if ("json".equals(format)) {
             printUtf8(JsonOutput.problems(problems));
+        } else if ("sarif".equals(format)) {
+            printUtf8(SarifOutput.log(problems, Path.of("").toAbsolutePath()));
         } else {
             boolean github = "true".equals(System.getenv("GITHUB_ACTIONS"));
             for (Problem problem : problems) {
@@ -81,11 +83,11 @@ public class Main {
                     throw new IllegalArgumentException("--format is given more than once.");
                 }
                 if (i + 1 == args.length || args[i + 1].startsWith("--")) {
-                    throw new IllegalArgumentException("--format needs a value: text or json.");
+                    throw new IllegalArgumentException("--format needs a value: text, json or sarif.");
                 }
                 format = args[++i];
                 if (!FORMATS.contains(format)) {
-                    throw new IllegalArgumentException("Unknown format '" + format + "'. Use text or json.");
+                    throw new IllegalArgumentException("Unknown format '" + format + "'. Use text, json or sarif.");
                 }
             } else if ("--list-rules".equals(arg)) {
                 // Only honored before the folder, as it always was.
@@ -97,6 +99,10 @@ public class Main {
             } else if (folder == null) {
                 folder = arg; // any further folder is ignored, as before
             }
+        }
+        if (listRules && "sarif".equals(format)) {
+            // SARIF is a scan result; a list of rule names has no SARIF form.
+            throw new IllegalArgumentException("--list-rules does not take --format sarif. Use text or json.");
         }
         return new Arguments(format == null ? "text" : format, listRules, folder == null ? "." : folder);
     }
