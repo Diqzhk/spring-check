@@ -27,6 +27,7 @@ public class Tests {
         emptyCatch();
         openRequests();
         listRules();
+        readmeListsEveryRule();
         errorStacktrace();
         printStackTrace();
         System.out.println(passed + " passed, " + failed + " failed");
@@ -317,5 +318,19 @@ public class Tests {
 
         same("one entry per registered rule",
                 registeredNames.size(), names.size());
+    }
+    
+    private static void readmeListsEveryRule() throws IOException {
+        List<String> tableRules = Files.readAllLines(Path.of("README.md")).stream()
+                .filter(line -> line.startsWith("| `"))
+                .map(line -> line.split("`")[1])
+                .toList();
+        List<String> ruleNames = Rules.all().stream()
+                .map(Rule::name)
+                .toList();
+
+        same("README lists every rule", true, tableRules.containsAll(ruleNames));
+        same("README names no unknown rule", true, ruleNames.containsAll(tableRules));
+        same("README has one row per rule", ruleNames.size(), tableRules.size());
     }
 }
