@@ -20,6 +20,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `open-requests` | `.anyRequest().permitAll()` leaving unmatched endpoints open to everyone |
 | `empty-catch` | An empty catch block that silently ignores an exception |
 | `error-stacktrace` | `server.error.include-stacktrace=always`, which sends stack traces to anyone who triggers an error |
+| `eager-collection` | `fetch = FetchType.EAGER` on a `@OneToMany` or `@ManyToMany` collection, loaded on every read 
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
@@ -97,3 +98,4 @@ Spring Check reads your code line by line, so it can miss problems or flag somet
 Beginners are welcome. Each rule is one small Java class, so adding one makes a good first pull request. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Built with help from Claude. Licensed under [MIT](LICENSE).
+| `eager-collection` | `fetch = FetchType.EAGER` on a `@OneToMany` or `@ManyToMany` collection, 
