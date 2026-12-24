@@ -26,6 +26,7 @@ public class Tests {
         countByRule();
         emptyCatch();
         openRequests();
+        plainTextPasswords();
         listRules();
         readmeListsEveryRule();
         errorStacktrace();
@@ -65,6 +66,19 @@ public class Tests {
         same("skips test stacktrace settings", false, rule.checks("src/test/resources/application.yml"));
         same("skips java", false, rule.checks("src/main/java/Application.java"));
     }
+
+    private static void plainTextPasswords() {
+        Rule rule = new PlainTextPasswordsRule();
+        String file = "src/main/java/com/example/SecurityConfig.java";
+        finds("getInstance", rule, file, "return NoOpPasswordEncoder.getInstance();", 1);
+        finds("new instance", rule, file, "PasswordEncoder encoder = new NoOpPasswordEncoder();", 1);
+        findsNothing("bcrypt", rule, file, "return new BCryptPasswordEncoder();");
+        findsNothing("comment", rule, file, "// NoOpPasswordEncoder is only for tests");
+        findsNothing("import", rule, file, "import org.springframework.security.crypto.password.NoOpPasswordEncoder;");
+        findsNothing("string", rule, file, "String example = \"NoOpPasswordEncoder\";");
+        same("skips test code", false, rule.checks("src/test/java/com/example/SecurityConfigTest.java"));
+    }
+
 
     private static void fieldInjection() {
         Rule rule = new FieldInjectionRule();
