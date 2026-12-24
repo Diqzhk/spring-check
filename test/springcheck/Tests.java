@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class Tests {
     private static int passed = 0;
@@ -23,6 +24,7 @@ public class Tests {
         systemOut();
         skipsBuildFolders();
         inlineIgnore();
+        projectConfig();
         output();
         jsonOutput();
         sarifOutput();
@@ -289,6 +291,93 @@ public class Tests {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
                     Files.delete(path);
                 }
+            }
+        }
+    }
+
+    private static void projectConfig() throws IOException {
+        same("no lines disable nothing", Set.of(), ProjectConfig.parse(List.of()));
+        same("one rule", Set.of("system-out"), ProjectConfig.parse(List.of("disable=system-out")));
+        same("two rules", Set.of("system-out", "field-injection"),
+                ProjectConfig.parse(List.of("disable=system-out,field-injection")));
+        same("spaces around = and commas", Set.of("system-out", "field-injection"),
+                ProjectConfig.parse(List.of("  disable = system-out ,  field-injection  ")));
+        same("comments and blank lines", Set.of("system-out"),
+                ProjectConfig.parse(List.of("# why", "", "   ", "disable=system-out", "# more")));
+        same("several disable lines add up", Set.of("system-out", "field-injection"),
+                ProjectConfig.parse(List.of("disable=system-out", "disable=field-injection")));
+        same("disable with nothing after it disables nothing", Set.of(), ProjectConfig.parse(List.of("disable=")));
+        same("unknown rule", "line 2: unknown rule 'system-outt'. Run --list-rules to see the names.",
+                parseError(List.of("# note", "disable=system-outt")));
+        same("unrecognised line", "line 1: 'disabel=x' is not a setting. "
+                + "Write disable=rule-name, or start the line with # for a comment.",
+                parseError(List.of("disabel=x")));
+        same("comment after a setting is an unknown rule", "line 1: unknown rule 'system-out # why'. "
+                + "Run --list-rules to see the names.", parseError(List.of("disable=system-out # why")));
+
+        Path folder = Files.createTempDirectory("spring-check-config-");
+        try {
+            same("no file: nothing is disabled", Set.of(), ProjectConfig.disabledRules(folder));
+
+            Path source = folder.resolve("src/main/java/UserService.java");
+            Files.createDirectories(source.getParent());
+            Files.writeString(source, "class UserService {\n"
+                    + "    void run() {\n"
+                    + "        System.out.println(\"start\");\n"
+                    + "        try {\n"
+                    + "            save();\n"
+                    + "        } catch (Exception e) {\n"
+                    + "            e.printStackTrace();\n"
+                    + "        }\n"
+                    + "    }\n"
+                    + "}\n");
+            same("without a file both rules run", List.of("print-stack-trace", "system-out"), rulesFound(folder));
+
+            Path config = folder.resolve(".spring-check");
+            Files.writeString(config, "# this project does not print\ndisable=system-out\n");
+            same("disabled rule is gone and the other is still reported", List.of("print-stack-trace"),
+                    rulesFound(folder));
+            same("a single file ignores the folder's file", List.of("print-stack-trace", "system-out"),
+                    rulesFound(source));
+
+            Files.writeString(config, "\uFEFFdisable=system-out\n");
+            same("byte order mark is skipped", Set.of("system-out"), ProjectConfig.disabledRules(folder));
+            Files.write(config, new byte[] {(byte) 0xFF, 'd', 'i', 's'});
+            same("not UTF-8 is an error", config + ": not valid UTF-8 text.", configError(folder));
+            Files.writeString(config, "disabel=x\n");
+            same("config error names the file", config + ": line 1: 'disabel=x' is not a setting. "
+                    + "Write disable=rule-name, or start the line with # for a comment.", configError(folder));
+        } finally {
+            deleteTree(folder);
+        }
+    }
+
+    private static List<String> rulesFound(Path folder) throws IOException {
+        return Main.check(folder).stream().map(Problem::rule).distinct().sorted().toList();
+    }
+
+    private static String parseError(List<String> lines) {
+        try {
+            ProjectConfig.parse(lines);
+            return "no error";
+        } catch (IllegalArgumentException error) {
+            return error.getMessage();
+        }
+    }
+
+    private static String configError(Path folder) throws IOException {
+        try {
+            ProjectConfig.disabledRules(folder);
+            return "no error";
+        } catch (ProjectConfig.ConfigException error) {
+            return error.getMessage();
+        }
+    }
+
+    private static void deleteTree(Path root) throws IOException {
+        try (var paths = Files.walk(root)) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(path);
             }
         }
     }

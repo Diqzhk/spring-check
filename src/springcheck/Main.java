@@ -51,7 +51,7 @@ public class Main {
             return;
         }
 
-        List<Problem> problems = check(Path.of(arguments.folder()));
+        List<Problem> problems = checkOrExit(Path.of(arguments.folder()));
         // Json and SARIF keep stdout for the document alone, so the counts and the summary go to stderr.
         PrintStream summary = "text".equals(format) ? System.out : System.err;
         if ("json".equals(format)) {
@@ -122,21 +122,34 @@ public class Main {
         return counts;
     }
 
+    /** check(), except that a bad .spring-check file prints its message and exits with code 2. */
+    private static List<Problem> checkOrExit(Path root) throws IOException {
+        try {
+            return check(root);
+        } catch (ProjectConfig.ConfigException error) {
+            System.err.println(error.getMessage());
+            System.exit(2);
+            return List.of();
+        }
+    }
+
     static List<Problem> check(Path root) throws IOException {
+        Set<String> disabled = ProjectConfig.disabledRules(root);
+        List<Rule> rules = Rules.all().stream().filter(rule -> !disabled.contains(rule.name())).toList();
         List<Path> files;
         try (Stream<Path> stream = Files.walk(root)) {
             files = stream.filter(Files::isRegularFile).filter(file -> !skipped(root, file)).sorted().toList();
         }
         List<Problem> problems = new ArrayList<>();
         for (Path file : files) {
-            problems.addAll(checkFile(file));
+            problems.addAll(checkFile(file, rules));
         }
         return problems;
     }
 
-    private static List<Problem> checkFile(Path file) throws IOException {
+    private static List<Problem> checkFile(Path file, List<Rule> rules) throws IOException {
         String name = file.normalize().toString().replace('\\', '/');
-        List<Rule> matchingRules = Rules.all().stream().filter(rule -> rule.checks(name)).toList();
+        List<Rule> matchingRules = rules.stream().filter(rule -> rule.checks(name)).toList();
         if (matchingRules.isEmpty()) {
             return List.of();
         }
