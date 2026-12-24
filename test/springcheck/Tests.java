@@ -72,6 +72,8 @@ public class Tests {
         finds("new instance", rule, file, "PasswordEncoder encoder = new NoOpPasswordEncoder();", 1);
         findsNothing("bcrypt", rule, file, "return new BCryptPasswordEncoder();");
         findsNothing("comment", rule, file, "// NoOpPasswordEncoder is only for tests");
+        findsNothing("import", rule, file, "import org.springframework.security.crypto.password.NoOpPasswordEncoder;");
+        findsNothing("string", rule, file, "String example = \"NoOpPasswordEncoder\";");
         same("skips test code", false, rule.checks("src/test/java/com/example/SecurityConfigTest.java"));
     }
 
