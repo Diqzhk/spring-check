@@ -34,7 +34,7 @@ public class PlainTextPasswordsRule implements Rule {
 
     /** The line without strings and comments. */
     private static String code(String line) {
-        if (line.trim().startsWith("*")) {
+        if (line.trim().startsWith("*") || line.trim().startsWith("import ")) {
             return ""; // inside a block comment
         }
         String withoutText = TEXT.matcher(line).replaceAll("\"\"");
