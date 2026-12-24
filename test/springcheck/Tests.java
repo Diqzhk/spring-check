@@ -322,7 +322,7 @@ public class Tests {
     
     private static void readmeListsEveryRule() throws IOException {
         List<String> tableRules = Files.readAllLines(Path.of("README.md")).stream()
-                .filter(line -> line.startsWith("| `"))
+                .filter(line -> line.startsWith("| `") || line.startsWith("| [`"))
                 .map(line -> line.split("`")[1])
                 .toList();
         List<String> ruleNames = Rules.all().stream()
