@@ -1,6 +1,7 @@
 package springcheck;
 
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,6 +15,8 @@ import java.util.stream.Stream;
 public class Main {
     private static final Set<String> SKIP = Set.of(".git", "target", "build", "node_modules", "out");
     private static final String IGNORE_MARKER = "spring-check:ignore";
+    private static final Set<String> FORMATS = Set.of("text", "json");
+    private static final String USAGE = "Usage: java -cp out springcheck.Main [--format text|json] [--list-rules] [folder]";
 
     static List<String> listRules() {
         return Rules.all().stream()
@@ -22,23 +25,87 @@ public class Main {
                 .toList();
     }
 
+    /** The command line after parse(). */
+    record Arguments(String format, boolean listRules, String folder) {
+    }
+
     public static void main(String[] args) throws IOException {
-        if (args.length > 0 && "--list-rules".equals(args[0])) {
-            listRules().forEach(System.out::println);
+        Arguments arguments;
+        try {
+            arguments = parse(args);
+        } catch (IllegalArgumentException error) {
+            System.err.println(error.getMessage());
+            System.err.println(USAGE);
+            System.exit(2);
+            return;
+        }
+        boolean json = "json".equals(arguments.format());
+
+        if (arguments.listRules()) {
+            List<String> names = listRules();
+            if (json) {
+                printUtf8(JsonOutput.names(names));
+            } else {
+                names.forEach(System.out::println);
+            }
             return;
         }
 
-        Path root = Path.of(args.length > 0 ? args[0] : ".");
-        List<Problem> problems = check(root);
-        boolean github = "true".equals(System.getenv("GITHUB_ACTIONS"));
-        for (Problem problem : problems) {
-            System.out.println(github ? annotation(problem) : text(problem));
+        List<Problem> problems = check(Path.of(arguments.folder()));
+        // With json, stdout holds only the array, so the counts and the summary go to stderr.
+        PrintStream summary = json ? System.err : System.out;
+        if (json) {
+            printUtf8(JsonOutput.problems(problems));
+        } else {
+            boolean github = "true".equals(System.getenv("GITHUB_ACTIONS"));
+            for (Problem problem : problems) {
+                System.out.println(github ? annotation(problem) : text(problem));
+            }
         }
-        countByRule(problems).forEach((rule, count) -> System.out.println(rule + ": " + count));
-        System.out.println(problems.size() + " problem(s) found");
+        countByRule(problems).forEach((rule, count) -> summary.println(rule + ": " + count));
+        summary.println(problems.size() + " problem(s) found");
         if (!problems.isEmpty()) {
             System.exit(1);
         }
+    }
+
+    /** Reads the options in any order. A bad option throws IllegalArgumentException with a message. */
+    static Arguments parse(String[] args) {
+        String format = null;
+        boolean listRules = false;
+        String folder = null;
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
+            if ("--format".equals(arg)) {
+                if (format != null) {
+                    throw new IllegalArgumentException("--format is given more than once.");
+                }
+                if (i + 1 == args.length || args[i + 1].startsWith("--")) {
+                    throw new IllegalArgumentException("--format needs a value: text or json.");
+                }
+                format = args[++i];
+                if (!FORMATS.contains(format)) {
+                    throw new IllegalArgumentException("Unknown format '" + format + "'. Use text or json.");
+                }
+            } else if ("--list-rules".equals(arg)) {
+                // Only honored before the folder, as it always was.
+                if (folder == null) {
+                    listRules = true;
+                }
+            } else if (arg.startsWith("--")) {
+                throw new IllegalArgumentException("Unknown option '" + arg + "'.");
+            } else if (folder == null) {
+                folder = arg; // any further folder is ignored, as before
+            }
+        }
+        return new Arguments(format == null ? "text" : format, listRules, folder == null ? "." : folder);
+    }
+
+    /** Prints on stdout as UTF-8, whatever the platform's default encoding is. */
+    private static void printUtf8(String text) {
+        PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
+        out.println(text);
+        out.flush();
     }
 
     static Map<String, Integer> countByRule(List<Problem> problems) {

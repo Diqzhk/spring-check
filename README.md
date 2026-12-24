@@ -78,6 +78,22 @@ To list all available rules in alphabetical order without scanning any files:
 java -cp out springcheck.Main --list-rules
 ```
 
+## JSON output
+
+Add `--format json` to print the problems as one JSON array, for editors and scripts:
+
+```bash
+java -cp out springcheck.Main --format json ../my-project
+```
+
+```json
+[
+  {"file": "src/main/resources/application.properties", "line": 6, "rule": "hardcoded-secret", "message": "..."}
+]
+```
+
+Stdout holds only the array. The per-rule counts and the summary line go to stderr. The exit code is the same as the text format: 1 when problems are found, 0 when none are. GitHub annotations are printed only in the text format. `--format text` is the same as no flag, and `--list-rules --format json` prints the rule names as a JSON array. An unknown format prints an error and exits with code 2.
+
 ## Ignoring a line
 
 Add `spring-check:ignore` in a comment on the same line to skip a known exception:
