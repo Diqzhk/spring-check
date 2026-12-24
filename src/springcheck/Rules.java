@@ -10,6 +10,7 @@ public class Rules {
                 new PrivateTransactionalRule(),
                 new PrivateAsyncRule(),
                 new MissingValidRule(),
+                new RequestMappingAnyMethodRule(),
                 new SystemOutRule(),
                 new OpenRequestsRule(),
                 new EmptyCatchRule());

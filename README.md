@@ -15,6 +15,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `private-transactional` | `@Transactional` on a `private` method, which Spring ignores |
 | `private-async` | `@Async` on a `private` method, which Spring ignores |
 | `missing-valid` | `@RequestBody` without `@Valid` or `@Validated`, so validation annotations are skipped |
+| `request-mapping-any-method` | `@RequestMapping` on a method without `method`, which accepts GET, POST, DELETE and the rest |
 | `system-out` | `System.out.println` instead of a logger |
 | `open-requests` | `.anyRequest().permitAll()` leaving unmatched endpoints open to everyone |
 | `empty-catch` | An empty catch block that silently ignores an exception |
