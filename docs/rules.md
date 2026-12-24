@@ -285,3 +285,56 @@ jdbcTemplate.queryForList("select * from users where name = ?", name);
 ```
 
 Pass values as parameters (`?` or `:name`), and the driver keeps them apart from the SQL. Parameters cannot name a table or column, so pick those from a fixed list in your code rather than from user input.
+
+## transactional-self-call
+
+Spring adds transactions through a proxy around the bean. A call from inside the same class goes straight to the method, so the proxy never sees it and no transaction starts.
+
+**Before**
+
+```java
+@Service
+public class OrderService {
+    public void importAll(List<Row> rows) {
+        for (Row row : rows) {
+            saveOne(row); // no transaction
+        }
+    }
+
+    @Transactional
+    public void saveOne(Row row) {
+        // ...
+    }
+}
+```
+
+**After**
+
+```java
+@Service
+public class OrderService {
+    private final RowWriter rowWriter;
+
+    public OrderService(RowWriter rowWriter) {
+        this.rowWriter = rowWriter;
+    }
+
+    public void importAll(List<Row> rows) {
+        for (Row row : rows) {
+            rowWriter.saveOne(row);
+        }
+    }
+}
+
+@Service
+public class RowWriter {
+    @Transactional
+    public void saveOne(Row row) {
+        // ...
+    }
+}
+```
+
+Move the `@Transactional` method to another bean and call it through an injected reference, so the call goes through the proxy.
+
+What it misses: the rule matches calls by name, so it skips a name that is declared more than once in the file (overloads, or the same name in two classes). It flags `name(` and `this.name(` only, not calls on other objects, and it does not mark every method when the class itself has `@Transactional`. A call from inside another `@Transactional` method is still flagged. That call often joins the caller's transaction, but a setting such as `propagation = REQUIRES_NEW` on the called method does not apply, so it is worth checking.
