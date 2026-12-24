@@ -28,7 +28,9 @@ public class Tests {
         openRequests();
         plainTextPasswords();
         listRules();
+        readmeListsEveryRule();
         errorStacktrace();
+        printStackTrace();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -152,6 +154,24 @@ public class Tests {
                 "@RequestMapping(\"/api\")\n@CrossOrigin(origins = \"https://example.com\")\npublic final class UserController {");
         findsNothing("interface", rule, file, "@RequestMapping(\"/api\")\ninterface UserApi {");
         findsNothing("commented line", rule, file, "// @RequestMapping(\"/users\")\npublic List<User> users() {");
+    }
+
+    private static void printStackTrace() {
+        Rule rule = new PrintStackTraceRule();
+        String file = "src/main/java/UserService.java";
+        finds("printStackTrace call", rule, file, "try {\n    save();\n} catch (Exception e) {\n    e.printStackTrace();\n}", 4);
+        finds("printStackTrace with stream", rule, file, "ex.printStackTrace(System.err);", 1);
+        finds("printStackTrace with space before paren", rule, file, "e.printStackTrace ();", 1);
+        finds("printStackTrace after string", rule, file, "String a = \"x // y\"; e.printStackTrace();", 1);
+        finds("printStackTrace after quote char", rule, file, "if (c == '\"') e.printStackTrace();", 1);
+        findsNothing("logger call", rule, file, "log.error(\"Could not save user\", e);");
+        findsNothing("single-line comment", rule, file, "// e.printStackTrace();");
+        findsNothing("comment after code", rule, file, "log.error(\"err\", e); // e.printStackTrace();");
+        findsNothing("block comment", rule, file, "/*\n * e.printStackTrace();\n */");
+        findsNothing("text in string", rule, file, "String msg = \"e.printStackTrace();\";");
+        findsNothing("method name without dot", rule, file, "private void printStackTrace() {}");
+        same("skips test java files", false, rule.checks("src/test/java/UserServiceTest.java"));
+        same("skips properties files", false, rule.checks("src/main/resources/application.properties"));
     }
 
     private static void systemOut() {
@@ -312,5 +332,19 @@ public class Tests {
 
         same("one entry per registered rule",
                 registeredNames.size(), names.size());
+    }
+    
+    private static void readmeListsEveryRule() throws IOException {
+        List<String> tableRules = Files.readAllLines(Path.of("README.md")).stream()
+                .filter(line -> line.startsWith("| `") || line.startsWith("| [`"))
+                .map(line -> line.split("`")[1])
+                .toList();
+        List<String> ruleNames = Rules.all().stream()
+                .map(Rule::name)
+                .toList();
+
+        same("README lists every rule", true, tableRules.containsAll(ruleNames));
+        same("README names no unknown rule", true, ruleNames.containsAll(tableRules));
+        same("README has one row per rule", ruleNames.size(), tableRules.size());
     }
 }

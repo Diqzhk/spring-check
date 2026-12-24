@@ -15,6 +15,7 @@ public class Rules {
                 new OpenRequestsRule(),
                 new EmptyCatchRule(),
                 new PlainTextPasswordsRule(),
-                new ErrorStacktraceRule());
+                new ErrorStacktraceRule(),
+                new PrintStackTraceRule());
     }
 }

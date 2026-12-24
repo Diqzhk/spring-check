@@ -10,17 +10,18 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 
 | Rule | The mistake |
 |---|---|
-| `hardcoded-secret` | A password, secret, token or API key written in `application.properties` or `application.yml` |
-| `field-injection` | `@Autowired` on a field instead of a constructor |
-| `private-transactional` | `@Transactional` on a `private` method, which Spring ignores |
-| `private-async` | `@Async` on a `private` method, which Spring ignores |
-| `missing-valid` | `@RequestBody` without `@Valid` or `@Validated`, so validation annotations are skipped |
-| `request-mapping-any-method` | `@RequestMapping` on a method without `method`, which accepts GET, POST, DELETE and the rest |
-| `system-out` | `System.out.println` instead of a logger |
-| `open-requests` | `.anyRequest().permitAll()` leaving unmatched endpoints open to everyone |
-| `empty-catch` | An empty catch block that silently ignores an exception |
+| [`hardcoded-secret`](docs/rules.md#hardcoded-secret) | A password, secret, token or API key written in `application.properties` or `application.yml` |
+| [`field-injection`](docs/rules.md#field-injection) | `@Autowired` on a field instead of a constructor |
+| [`private-transactional`](docs/rules.md#private-transactional) | `@Transactional` on a `private` method, which Spring ignores |
+| [`private-async`](docs/rules.md#private-async) | `@Async` on a `private` method, which Spring ignores |
+| [`missing-valid`](docs/rules.md#missing-valid) | `@RequestBody` without `@Valid` or `@Validated`, so validation annotations are skipped |
+| [`request-mapping-any-method`](docs/rules.md#request-mapping-any-method) | `@RequestMapping` on a method without `method`, which accepts GET, POST, DELETE and the rest |
+| [`system-out`](docs/rules.md#system-out) | `System.out.println` instead of a logger |
+| [`open-requests`](docs/rules.md#open-requests) | `.anyRequest().permitAll()` leaving unmatched endpoints open to everyone |
+| [`empty-catch`](docs/rules.md#empty-catch) | An empty catch block that silently ignores an exception |
 | `plain-text-passwords` | `NoOpPasswordEncoder`, which stores passwords in plain text instead of hashing them 
-| `error-stacktrace` | `server.error.include-stacktrace=always`, which sends stack traces to anyone who triggers an error |
+| [`error-stacktrace`](docs/rules.md#error-stacktrace) | `server.error.include-stacktrace=always`, which sends stack traces to anyone who triggers an error |
+| [`print-stack-trace`](docs/rules.md#print-stack-trace) | `e.printStackTrace()`, which skips the logger so errors are easy to miss in production |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
