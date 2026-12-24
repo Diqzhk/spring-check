@@ -16,6 +16,7 @@ public class Rules {
                 new EmptyCatchRule(),
                 new PlainTextPasswordsRule(),
                 new ErrorStacktraceRule(),
-                new PrintStackTraceRule());
+                new PrintStackTraceRule(),
+                new SqlConcatenationRule());
     }
 }

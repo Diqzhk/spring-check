@@ -22,6 +22,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `plain-text-passwords` | `NoOpPasswordEncoder`, which stores passwords in plain text instead of hashing them 
 | [`error-stacktrace`](docs/rules.md#error-stacktrace) | `server.error.include-stacktrace=always`, which sends stack traces to anyone who triggers an error |
 | [`print-stack-trace`](docs/rules.md#print-stack-trace) | `e.printStackTrace()`, which skips the logger so errors are easy to miss in production |
+| [`sql-concatenation`](docs/rules.md#sql-concatenation) | SQL built by adding a value to a string in the first argument of a call such as `queryForList` or `createQuery`, which lets user input change the query. A constant such as `TABLE_NAME` is flagged too. Not checked: calls that span several lines (including text blocks), and SQL built in a variable before the call |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 

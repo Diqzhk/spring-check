@@ -31,6 +31,7 @@ public class Tests {
         readmeListsEveryRule();
         errorStacktrace();
         printStackTrace();
+        sqlConcatenation();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -172,6 +173,51 @@ public class Tests {
         findsNothing("method name without dot", rule, file, "private void printStackTrace() {}");
         same("skips test java files", false, rule.checks("src/test/java/UserServiceTest.java"));
         same("skips properties files", false, rule.checks("src/main/resources/application.properties"));
+    }
+
+    private static void sqlConcatenation() {
+        Rule rule = new SqlConcatenationRule();
+        String file = "src/main/java/UserRepository.java";
+        finds("query with a name added", rule, file,
+                "jdbcTemplate.queryForList(\"select * from users where name = '\" + name + \"'\");", 1);
+        finds("createQuery with an email added", rule, file,
+                "entityManager.createQuery(\"select u from User u where u.email = '\" + email + \"'\");", 1);
+        finds("createNativeQuery with an id added", rule, file,
+                "entityManager.createNativeQuery(\"delete from orders where id = \" + id);", 1);
+        finds("update with an id added", rule, file, "jdbcTemplate.update(\"delete from users where id = \" + id);", 1);
+        finds("execute with a role added", rule, file, "statement.execute(\"update users set role = '\" + role + \"'\");", 1);
+        finds("queryForObject with a value added", rule, file,
+                "int count = jdbc.queryForObject(\"select count(*) from users where name = '\" + name + \"'\", Integer.class);", 1);
+        finds("literal before the value", rule, file, "jdbc.query(\"select * from users \" + \"where name = '\" + name + \"'\");", 1);
+        finds("constant added", rule, file, "jdbc.query(\"select * from \" + TABLE_NAME);", 1);
+        finds("number and value added", rule, file, "jdbc.query(\"select * from users limit \" + 10 + offset);", 1);
+        finds("plus sign inside the sql", rule, file, "jdbc.query(\"select '+' from users where id = \" + id);", 1);
+        finds("escaped quote before the value", rule, file,
+                "jdbc.query(\"select \\\"name\\\" from users where id = \" + id);", 1);
+        finds("backslash before the closing quote", rule, file, "jdbc.query(\"select a\\\\\" + id);", 1);
+        finds("quote character before the call", rule, file, "if (c == '\"') jdbc.query(\"select \" + x);", 1);
+        finds("upper case sql", rule, file, "jdbc.query(\"SELECT * FROM users WHERE id = \" + id);", 1);
+        finds("call after a block comment", rule, file, "/* first */ jdbc.query(\"select \" + x);", 1);
+        finds("call after a text block ends", rule, file,
+                "String a = \"\"\"\n    text\n    \"\"\"; jdbc.query(\"select \" + x);", 3);
+        findsNothing("two literals", rule, file, "jdbc.query(\"select * from users \" + \"order by name\");");
+        findsNothing("two literals in a variable", rule, file, "String sql = \"select * from users \" + \"order by name\";");
+        findsNothing("parameter", rule, file, "jdbcTemplate.queryForList(\"select * from users where name = ?\", name);");
+        findsNothing("named parameter", rule, file, "entityManager.createQuery(\"select u from User u where u.email = :email\");");
+        findsNothing("value in a later argument", rule, file, "jdbc.queryForList(\"select * from users where id = ?\", \"a\" + id);");
+        findsNothing("number added to a literal", rule, file, "jdbc.query(\"select * from users limit \" + 10);");
+        findsNothing("plus sign only inside the sql", rule, file, "jdbc.query(\"select a + b from users\");");
+        findsNothing("escaped quote and plus sign", rule, file, "jdbc.query(\"select \\\"a + b\\\" from users\");");
+        findsNothing("digest update", rule, file, "digest.update(\"a\" + x);");
+        findsNothing("execute with text that is not sql", rule, file, "executor.execute(\"job \" + id);");
+        findsNothing("query string parameter", rule, file, "builder.query(\"name=\" + name);");
+        findsNothing("query string parameter named like sql", rule, file, "builder.query(\"from=\" + from);");
+        findsNothing("call in a line comment", rule, file, "// jdbc.query(\"select \" + x);");
+        findsNothing("call after code in a comment", rule, file, "log.info(x); // jdbc.query(\"select \" + x);");
+        findsNothing("call in a block comment", rule, file, "/*\njdbc.query(\"select \" + x);\n*/");
+        findsNothing("call in a string", rule, file, "String s = \"jdbc.query(\\\"select \\\" + x)\";");
+        findsNothing("call in a text block", rule, file, "String sql = \"\"\"\n    jdbc.query(\"select \" + x);\n    \"\"\";");
+        same("skips test code", false, rule.checks("src/test/java/UserRepositoryTest.java"));
     }
 
     private static void systemOut() {
