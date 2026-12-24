@@ -23,6 +23,8 @@ public class Tests {
         skipsBuildFolders();
         inlineIgnore();
         output();
+        jsonOutput();
+        arguments();
         countByRule();
         emptyCatch();
         openRequests();
@@ -303,6 +305,69 @@ public class Tests {
         Problem problem = new Problem("a,b.java", 3, "system-out", "50% done");
         same("text output", "a,b.java:3 [system-out] 50% done", Main.text(problem));
         same("GitHub output", "::error file=a%2Cb.java,line=3,title=system-out::50%25 done", Main.annotation(problem));
+    }
+
+    private static void jsonOutput() {
+        same("empty result is an empty array", "[]", JsonOutput.problems(List.of()));
+        same("two problems",
+                "[\n"
+                        + "  {\"file\": \"src/A.java\", \"line\": 3, \"rule\": \"system-out\", \"message\": \"Use a logger.\"},\n"
+                        + "  {\"file\": \"src/B.java\", \"line\": 6, \"rule\": \"hardcoded-secret\", \"message\": \"Read it.\"}\n"
+                        + "]",
+                JsonOutput.problems(List.of(
+                        new Problem("src/A.java", 3, "system-out", "Use a logger."),
+                        new Problem("src/B.java", 6, "hardcoded-secret", "Read it."))));
+        same("quote in a message",
+                "[\n  {\"file\": \"A.java\", \"line\": 1, \"rule\": \"system-out\", \"message\": \"Say \\\"hi\\\"\"}\n]",
+                JsonOutput.problems(List.of(new Problem("A.java", 1, "system-out", "Say \"hi\""))));
+        same("quote", "\"say \\\"hi\\\"\"", JsonOutput.quote("say \"hi\""));
+        same("backslash", "\"C:\\\\temp\"", JsonOutput.quote("C:\\temp"));
+        same("short escapes", "\"\\t\\n\\r\\b\\f\"", JsonOutput.quote("" + '\t' + '\n' + '\r' + '\b' + '\f'));
+        same("other control characters", "\"\\u0001\\u001f\"", JsonOutput.quote("" + (char) 1 + (char) 0x1f));
+        same("non-ASCII is kept", "\"caf\u00e9\"", JsonOutput.quote("caf\u00e9"));
+        StringBuilder controls = new StringBuilder();
+        for (char c = 0; c < 0x20; c++) {
+            controls.append(c);
+        }
+        same("no control character is left raw", false,
+                JsonOutput.quote(controls.toString()).chars().anyMatch(c -> c < 0x20));
+        same("rule names", "[\n  \"a\",\n  \"b\"\n]", JsonOutput.names(List.of("a", "b")));
+    }
+
+    private static void arguments() {
+        same("no options", new Main.Arguments("text", false, "."), Main.parse(new String[0]));
+        same("folder", new Main.Arguments("text", false, "proj"), Main.parse(new String[] {"proj"}));
+        same("format before the folder", new Main.Arguments("json", false, "proj"),
+                Main.parse(new String[] {"--format", "json", "proj"}));
+        same("format after the folder", new Main.Arguments("json", false, "proj"),
+                Main.parse(new String[] {"proj", "--format", "json"}));
+        same("format text is the default", new Main.Arguments("text", false, "proj"),
+                Main.parse(new String[] {"--format", "text", "proj"}));
+        same("list rules with json", new Main.Arguments("json", true, "."),
+                Main.parse(new String[] {"--list-rules", "--format", "json"}));
+        same("json with list rules after it", new Main.Arguments("json", true, "."),
+                Main.parse(new String[] {"--format", "json", "--list-rules"}));
+        same("list rules after the folder is ignored", new Main.Arguments("text", false, "proj"),
+                Main.parse(new String[] {"proj", "--list-rules"}));
+        same("extra folder is ignored", new Main.Arguments("text", false, "proj"),
+                Main.parse(new String[] {"proj", "other"}));
+        same("format with no value", "--format needs a value: text or json.", usageError("--format"));
+        same("format before another option", "--format needs a value: text or json.",
+                usageError("--format", "--list-rules"));
+        same("format given twice", "--format is given more than once.",
+                usageError("--format", "json", "--format", "text"));
+        same("unknown format", "Unknown format 'xml'. Use text or json.", usageError("--format", "xml", "proj"));
+        same("format with equals sign", "Unknown option '--format=json'.", usageError("--format=json", "proj"));
+        same("unknown option", "Unknown option '--bogus'.", usageError("--bogus"));
+    }
+
+    private static String usageError(String... args) {
+        try {
+            Main.parse(args);
+            return "no error";
+        } catch (IllegalArgumentException error) {
+            return error.getMessage();
+        }
     }
 
     private static void finds(String name, Rule rule, String file, String code, int line) {
