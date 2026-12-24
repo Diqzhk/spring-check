@@ -97,4 +97,4 @@ Spring Check reads your code line by line, so it can miss problems or flag somet
 
 Beginners are welcome. Each rule is one small Java class, so adding one makes a good first pull request. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Built with help from Claude. Licensed under [MIT](LICENSE)
+Built with help from Claude. Licensed under [MIT](LICENSE).
