@@ -17,6 +17,7 @@ public class Rules {
                 new PlainTextPasswordsRule(),
                 new ErrorStacktraceRule(),
                 new PrintStackTraceRule(),
-                new SqlConcatenationRule());
+                new SqlConcatenationRule(),
+                new TransactionalSelfCallRule());
     }
 }

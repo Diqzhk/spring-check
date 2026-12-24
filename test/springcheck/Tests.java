@@ -36,6 +36,7 @@ public class Tests {
         errorStacktrace();
         printStackTrace();
         sqlConcatenation();
+        transactionalSelfCall();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -222,6 +223,63 @@ public class Tests {
         findsNothing("call in a string", rule, file, "String s = \"jdbc.query(\\\"select \\\" + x)\";");
         findsNothing("call in a text block", rule, file, "String sql = \"\"\"\n    jdbc.query(\"select \" + x);\n    \"\"\";");
         same("skips test code", false, rule.checks("src/test/java/UserRepositoryTest.java"));
+    }
+
+    private static void transactionalSelfCall() {
+        Rule rule = new TransactionalSelfCallRule();
+        String file = "src/main/java/OrderService.java";
+        String saveOne = "@Transactional\npublic void saveOne(Row row) {\n}";
+        // The issue's example: a @Transactional method called from another method of the same class.
+        finds("issue example", rule, file, "public void importAll(List<Row> rows) {\n    for (Row row : rows) {\n        saveOne(row);\n    }\n}\n\n" + saveOne, 3);
+        findsNothing("issue example: another bean", rule, file, "public void importAll(Row row) {\n    orderService.saveOne(row);\n}\n" + saveOne);
+        findsNothing("issue example: method without @Transactional", rule, file, "public void run() {\n    this.helper();\n}\npublic void helper() {\n}\n" + saveOne);
+        findsNothing("declaration only", rule, file, saveOne);
+
+        finds("this.name call", rule, file, "public void run(Row row) {\n    this.saveOne(row);\n}\n" + saveOne, 2);
+        finds("call after return", rule, file, "public Row run(Row row) {\n    return saveOne(row);\n}\n" + saveOne, 2);
+        finds("call after else", rule, file, "public void run(Row row) {\n    if (row == null) {\n    } else saveOne(row);\n}\n" + saveOne, 3);
+        finds("call in lambda", rule, file, "public void run(List<Row> rows) {\n    rows.forEach(row -> saveOne(row));\n}\n" + saveOne, 2);
+        finds("call with arguments on the next line", rule, file, "public void run(Row row) {\n    saveOne(\n        row);\n}\n" + saveOne, 2);
+        finds("this on one line, name on the next", rule, file, "public void run(Row row) {\n    this\n        .saveOne(row);\n}\n" + saveOne, 3);
+        finds("this. then the name on the next line", rule, file, "public void run(Row row) {\n    this.\n        saveOne(row);\n}\n" + saveOne, 3);
+        finds("call inside another @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    saveOne(rows.get(0));\n}\n" + saveOne, 3);
+        finds("recursive call", rule, file, "@Transactional\npublic void saveOne(Row row) {\n    if (row.isBad()) saveOne(row.fixed());\n}", 3);
+        finds("call after a char literal with a quote", rule, file, "public void run(Row row) {\n    char q = '\"';\n    saveOne(row);\n}\n" + saveOne, 3);
+        same("two calls", List.of(2, 4), linesFound(rule, file, "public void run(Row row) {\n    saveOne(row);\n    other();\n    saveOne(row);\n}\n" + saveOne));
+
+        finds("annotation with arguments", rule, file, "@Transactional(readOnly = true)\npublic List<Row> findAll() {\n    return null;\n}\npublic void run() {\n    findAll();\n}", 6);
+        finds("annotation arguments over several lines", rule, file, "@Transactional(\n        readOnly = true,\n        timeout = 5)\npublic void saveOne(Row row) {\n}\npublic void run(Row row) {\n    saveOne(row);\n}", 7);
+        finds("annotation on the same line as the method", rule, file, "@Transactional public void saveOne(Row row) {\n}\npublic void run(Row row) {\n    saveOne(row);\n}", 4);
+        finds("other annotation between", rule, file, "@Transactional\n@Measured(\"save\")\npublic void saveOne(Row row) {\n}\npublic void run(Row row) {\n    saveOne(row);\n}", 6);
+        finds("comment and blank line between", rule, file, "@Transactional\n// keeps the transaction open\n\npublic void saveOne(Row row) {\n}\npublic void run(Row row) {\n    saveOne(row);\n}", 7);
+        finds("block comment between", rule, file, "@Transactional\n/* not the proxy */\npublic void saveOne(Row row) {\n}\npublic void run(Row row) {\n    saveOne(row);\n}", 6);
+        finds("fully qualified annotation", rule, file, "@org.springframework.transaction.annotation.Transactional\npublic void saveOne(Row row) {\n}\npublic void run(Row row) {\n    saveOne(row);\n}", 5);
+        findsNothing("TransactionalEventListener is not @Transactional", rule, file, "@TransactionalEventListener\npublic void onOrder(Row row) {\n}\npublic void run(Row row) {\n    onOrder(row);\n}");
+        findsNothing("class-level @Transactional marks no method", rule, file, "@Transactional\npublic class OrderService {\n    public void run(Row row) {\n        saveOne(row);\n    }\n    public void saveOne(Row row) {\n    }\n}");
+        findsNothing("class-level @Transactional and constructor", rule, file, "@Transactional\npublic class OrderService {\n    public OrderService(Row row) {\n    }\n    public void run() {\n        OrderService other = new OrderService(null);\n    }\n}");
+        findsNothing("annotated constructor is not a method", rule, file, "@Transactional\npublic OrderService(Row row) {\n}\npublic void run(Row row) {\n    OrderService(row);\n}");
+        findsNothing("annotated record header is not a method", rule, file, "@Transactional\npublic record OrderLine(String id) {\n}\npublic void run() {\n    OrderLine(\"x\");\n}");
+        findsNothing("annotation in a comment", rule, file, "// @Transactional\npublic void saveOne(Row row) {\n}\npublic void run(Row row) {\n    saveOne(row);\n}");
+        findsNothing("annotation in a string", rule, file, "String note = \"@Transactional\";\npublic void saveOne(Row row) {\n}\npublic void run(Row row) {\n    saveOne(row);\n}");
+
+        findsNothing("super call", rule, file, "public void run(Row row) {\n    super.saveOne(row);\n}\n" + saveOne);
+        findsNothing("call through a field of this", rule, file, "public void run(Row row) {\n    this.other.saveOne(row);\n}\n" + saveOne);
+        findsNothing("call through Outer.this", rule, file, "public void run(Row row) {\n    Outer.this.saveOne(row);\n}\n" + saveOne);
+        findsNothing("method references", rule, file, "rows.forEach(this::saveOne);\nrows.forEach(OrderService::saveOne);\n" + saveOne);
+        findsNothing("new of the same name", rule, file, "public void run() {\n    Object x = new saveOne(null);\n}\n" + saveOne);
+        findsNothing("longer names", rule, file, "public void run(Row row) {\n    resaveOne(row);\n    saveOneAll(row);\n}\n" + saveOne);
+        findsNothing("chained on the next line", rule, file, "public void run(Row row) {\n    orderService\n        .saveOne(row);\n}\n" + saveOne);
+        findsNothing("overload declared in the file", rule, file, "public void run(Row row) {\n    saveOne(row, 2);\n    saveOne(row);\n}\n" + saveOne + "\npublic void saveOne(Row row, int retries) {\n}");
+        findsNothing("same name in two classes", rule, file, "@Transactional\npublic class OrderService {\n    @Transactional\n    public void save(Row row) {\n    }\n}\nclass ReportService {\n    public void save(Row row) {\n    }\n    public void run(Row row) {\n        save(row);\n    }\n}");
+        findsNothing("text in a string", rule, file, "public void run(Row row) {\n    log(\"call saveOne(row) later\");\n}\n" + saveOne);
+        findsNothing("escaped quote in a string", rule, file, "public void run(Row row) {\n    String s = \"say \\\"saveOne(row)\\\"\";\n}\n" + saveOne);
+        findsNothing("line comment", rule, file, "public void run(Row row) {\n    // saveOne(row);\n}\n" + saveOne);
+        findsNothing("block comment over lines", rule, file, "public void run(Row row) {\n    /*\n    saveOne(row);\n    */\n}\n" + saveOne);
+        findsNothing("javadoc", rule, file, "/**\n * Calls saveOne(row) first.\n */\npublic void run(Row row) {\n}\n" + saveOne);
+        findsNothing("text block", rule, file, "String sql = \"\"\"\n    saveOne(row);\n    \"\"\";\n" + saveOne);
+        same("skips test java files", false, rule.checks("src/test/java/OrderServiceTest.java"));
+        same("skips non-java files", false, rule.checks("README.md"));
+        same("checks service files", true, rule.checks(file));
     }
 
     private static void systemOut() {
