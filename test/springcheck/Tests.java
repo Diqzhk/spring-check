@@ -16,6 +16,7 @@ public class Tests {
         hardcodedSecret();
         fieldInjection();
         privateTransactional();
+        privateAsync();
         missingValid();
         systemOut();
         skipsBuildFolders();
@@ -65,6 +66,16 @@ public class Tests {
         findsNothing("public method", rule, file, "@Transactional\npublic void save() {");
         findsNothing("protected method", rule, file, "@Transactional\nprotected void save() {");
         findsNothing("different annotation", rule, file, "@TransactionalEventListener\nprivate void onOrder() {");
+    }
+
+    private static void privateAsync() {
+        Rule rule = new PrivateAsyncRule();
+        String file = "src/main/java/EmailService.java";
+        finds("private method on next line", rule, file, "class A {\n    @Async\n    private void sendEmail(String to) {\n    }\n}", 2);
+        finds("private method on same line", rule, file, "@Async private CompletableFuture<Void> refresh() {", 1);
+        finds("private method with executor", rule, file, "@Async(\"mailExecutor\")\nprivate void sendEmail(String to) {", 1);
+        findsNothing("public method", rule, file, "@Async\npublic void sendEmail(String to) {");
+        findsNothing("no annotation", rule, file, "private void helper() {");
     }
 
     private static void missingValid() {
