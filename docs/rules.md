@@ -338,3 +338,22 @@ public class RowWriter {
 Move the `@Transactional` method to another bean and call it through an injected reference, so the call goes through the proxy.
 
 What it misses: the rule matches calls by name, so it skips a name that is declared more than once in the file (overloads, or the same name in two classes). It flags `name(` and `this.name(` only, not calls on other objects, and it does not mark every method when the class itself has `@Transactional`. A call from inside another `@Transactional` method is still flagged. That call often joins the caller's transaction, but a setting such as `propagation = REQUIRES_NEW` on the called method does not apply, so it is worth checking.
+
+## h2-console
+
+The H2 console is a web page that can run any SQL on the database. It is handy on a laptop, but if it is left on in a profile that reaches a server, anyone who finds `/h2-console` can read or delete the data. With `web-allow-others=true` it also accepts connections from other machines.
+
+**Before**
+
+```properties
+spring.h2.console.enabled=true
+spring.h2.console.settings.web-allow-others=true
+```
+
+**After**
+
+```properties
+spring.h2.console.enabled=false
+```
+
+Keep the console for local development only, and turn it off in every profile that reaches a server. This rule checks `.properties` files; YAML can come in a later issue.
