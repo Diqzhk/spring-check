@@ -39,6 +39,7 @@ public class Tests {
         printStackTrace();
         sqlConcatenation();
         transactionalSelfCall();
+        eagerCollection();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -627,6 +628,31 @@ public class Tests {
                 ".requestMatchers(\"/public/**\")\n    .permitAll()");
         findsNothing("commented line", rule, file, "// .anyRequest().permitAll()");
         same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
+    private static void eagerCollection() {
+        Rule rule = new EagerCollectionRule();
+        String file = "src/main/java/Order.java";
+        finds("eager one to many", rule, file,
+                "@OneToMany(mappedBy = \"order\", fetch = FetchType.EAGER)\nprivate List<Item> items;", 1);
+        finds("eager many to many", rule, file,
+                "@ManyToMany(fetch = FetchType.EAGER)\nprivate Set<Tag> tags;", 1);
+        finds("eager on the next line", rule, file,
+                "@OneToMany(mappedBy = \"order\",\n        fetch = FetchType.EAGER)\nprivate List<Item> items;", 1);
+        finds("eager with a static import", rule, file,
+                "@ManyToMany(fetch = EAGER)\nprivate Set<Tag> tags;", 1);
+        findsNothing("default fetch", rule, file,
+                "@OneToMany(mappedBy = \"order\")\nprivate List<Item> items;");
+        findsNothing("eager many to one", rule, file,
+                "@ManyToOne(fetch = FetchType.EAGER)\nprivate Customer customer;");
+        findsNothing("lazy collection", rule, file,
+                "@OneToMany(mappedBy = \"order\", fetch = FetchType.LAZY)\nprivate List<Item> items;");
+        findsNothing("commented annotation", rule, file,
+                "// @OneToMany(fetch = FetchType.EAGER)");
+        findsNothing("annotation in a string", rule, file,
+                "String note = \"@OneToMany(fetch = FetchType.EAGER)\";");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/OrderTest.java"));
     }
 
     private static void listRules() {
