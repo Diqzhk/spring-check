@@ -19,6 +19,7 @@ public class Rules {
                 new PrintStackTraceRule(),
                 new SqlConcatenationRule(),
                 new TransactionalSelfCallRule(),
+                new H2ConsoleRule(),
                 new EagerCollectionRule());
     }
 }
