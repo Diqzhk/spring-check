@@ -39,6 +39,7 @@ public class Tests {
         printStackTrace();
         sqlConcatenation();
         transactionalSelfCall();
+        h2Console();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -627,6 +628,20 @@ public class Tests {
                 ".requestMatchers(\"/public/**\")\n    .permitAll()");
         findsNothing("commented line", rule, file, "// .anyRequest().permitAll()");
         same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
+    private static void h2Console() {
+        Rule rule = new H2ConsoleRule();
+        String file = "src/main/resources/application.properties";
+        finds("console enabled", rule, file, "spring.h2.console.enabled=true", 1);
+        finds("web allow others", rule, file, "spring.h2.console.settings.web-allow-others=true", 1);
+        finds("console enabled with spaces and capital true", rule, file, "spring.h2.console.enabled = TRUE", 1);
+        findsNothing("console disabled", rule, file, "spring.h2.console.enabled=false");
+        findsNothing("commented console", rule, file, "# spring.h2.console.enabled=true");
+        findsNothing("other h2 setting", rule, file, "spring.h2.console.path=/h2-console");
+        same("checks properties", true, rule.checks(file));
+        same("skips yaml", false, rule.checks("src/main/resources/application.yml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
     }
 
     private static void listRules() {
