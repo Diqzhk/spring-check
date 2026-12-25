@@ -14,7 +14,11 @@ public class Rules {
                 new SystemOutRule(),
                 new OpenRequestsRule(),
                 new EmptyCatchRule(),
+                new PlainTextPasswordsRule(),
                 new ErrorStacktraceRule(),
+                new PrintStackTraceRule(),
+                new SqlConcatenationRule(),
+                new TransactionalSelfCallRule(),
                 new EagerCollectionRule());
     }
 }
